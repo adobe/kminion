@@ -29,7 +29,7 @@ type Service struct {
 	groupTracker   *groupTracker   // tracks consumer groups starting with the kminion prefix and deletes them if they are unused for some time
 	messageTracker *messageTracker // tracks successfully produced messages,
 	clientHooks    *clientHooks    // logs broker events, tracks the coordinator (i.e. which broker last responded to our offset commit)
-	partitionCount atomic.Int64    // number of partitions of our test topic, used to send messages to all partitions
+	partitionCount atomic.Int32    // number of partitions of our test topic, used to send messages to all partitions
 	topicID        [16]byte        // ID of our test topic in the last metadata response; only Start and then the reconciliation goroutine read and write it
 	topicCheckCh   chan struct{}   // asks the reconciliation goroutine to check the topic ID now, because a produce failed with UNKNOWN_TOPIC_ID
 	lastTopicPurge time.Time       // time of the last purge of our test topic from the client; same owner as topicID
