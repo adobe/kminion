@@ -74,19 +74,19 @@ func NewService(cfg Config, logger *zap.Logger, kafkaSvc *kafka.Service, metrics
 	logger.Info("successfully connected to kafka cluster")
 
 	// Compile regexes. We can ignore the errors because valid compilation has been validated already
-	allowedGroupIDsExpr, err := compileRegexes(cfg.ConsumerGroups.AllowedGroupIDs)
+	allowedGroupIDsExpr, err := compileRegexes(cfg.ConsumerGroups.AllowedGroupIDs, compileRegex)
 	if err != nil {
 		return nil, fmt.Errorf("failed to compile allowed group IDs regex: %w", err)
 	}
-	ignoredGroupIDsExpr, err := compileRegexes(cfg.ConsumerGroups.IgnoredGroupIDs)
+	ignoredGroupIDsExpr, err := compileRegexes(cfg.ConsumerGroups.IgnoredGroupIDs, compileRegex)
 	if err != nil {
 		return nil, fmt.Errorf("failed to compile ignored group IDs regex: %w", err)
 	}
-	allowedTopicsExpr, err := compileRegexes(cfg.Topics.AllowedTopics)
+	allowedTopicsExpr, err := compileRegexes(cfg.Topics.AllowedTopics, compileTopicRegex)
 	if err != nil {
 		return nil, fmt.Errorf("failed to compile allowed topics regex: %w", err)
 	}
-	ignoredTopicsExpr, err := compileRegexes(cfg.Topics.IgnoredTopics)
+	ignoredTopicsExpr, err := compileRegexes(cfg.Topics.IgnoredTopics, compileTopicRegex)
 	if err != nil {
 		return nil, fmt.Errorf("failed to compile ignored topics regex: %w", err)
 	}

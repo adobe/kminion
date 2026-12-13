@@ -52,28 +52,30 @@ func (s *Service) IsTopicAllowed(topicName string) bool {
 }
 
 func compileRegex(expr string) (*regexp.Regexp, error) {
-	if len(expr) >= 2 && strings.HasPrefix(expr, "/") && strings.HasSuffix(expr, "/") {
-		substr := expr[1 : len(expr)-1]
-		regex, err := regexp.Compile(substr)
-		if err != nil {
-			return nil, err
-		}
-
-		return regex, nil
+	if isDelimitedRegex(expr) {
+		return regexp.Compile(expr[1 : len(expr)-1])
 	}
 
-	// If this is no regex input (which is marked by the slashes around it) then we escape it so that it's a literal
-	regex, err := regexp.Compile("^" + expr + "$")
-	if err != nil {
-		return nil, err
-	}
-	return regex, nil
+	return regexp.Compile("^" + expr + "$")
 }
 
-func compileRegexes(expr []string) ([]*regexp.Regexp, error) {
+func compileTopicRegex(expr string) (*regexp.Regexp, error) {
+	// The reference configuration uses a bare .* to match all topics.
+	if expr == ".*" || isDelimitedRegex(expr) {
+		return compileRegex(expr)
+	}
+
+	return regexp.Compile("^" + regexp.QuoteMeta(expr) + "$")
+}
+
+func isDelimitedRegex(expr string) bool {
+	return len(expr) >= 2 && strings.HasPrefix(expr, "/") && strings.HasSuffix(expr, "/")
+}
+
+func compileRegexes(expr []string, compile func(string) (*regexp.Regexp, error)) ([]*regexp.Regexp, error) {
 	compiledExpressions := make([]*regexp.Regexp, len(expr))
 	for i, exprStr := range expr {
-		expr, err := compileRegex(exprStr)
+		expr, err := compile(exprStr)
 		if err != nil {
 			return nil, fmt.Errorf("failed to compile expression string '%v': %w", exprStr, err)
 		}
