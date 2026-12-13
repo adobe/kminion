@@ -6,6 +6,14 @@ on:
   pull_request:
     branches: ["main", "master"]
   workflow_dispatch:
+    inputs:
+      kafka_version:
+        description: 'Kafka version (leave blank to use the workflow default)'
+        type: string
+
+env:
+  # renovate: datasource=docker depName=apache/kafka versioning=docker
+  KAFKA_DEFAULT_VERSION: '4.4.0'
 
 jobs:
   e2e-tests:
@@ -21,7 +29,9 @@ jobs:
         with:
           go-version-file: 'go.mod'
 
-      - name: Start Kafka 4 with KRaft
+      - name: Start Kafka with KRaft
+        env:
+          KAFKA_VERSION: ${{ inputs.kafka_version || env.KAFKA_DEFAULT_VERSION }}
         run: make e2e-setup
 
       - name: Build KMinion
