@@ -177,6 +177,18 @@ validate_builtin_metrics() {
         return 1
     fi
 
+    local topic_info allowed_topic
+    topic_info=$(grep '^kminion_kafka_topic_info{' <<< "$metrics")
+    allowed_topic=$(grep -F 'topic_name="kminion-config-allowed"' <<< "$topic_info" || true)
+    if ! grep -Fq 'cleanup_policy="compact"' <<< "$allowed_topic"; then
+        log_error "Missing cleanup.policy=compact for kminion-config-allowed"
+        return 1
+    fi
+    if grep -Fq 'topic_name="kminion-config-excluded"' <<< "$topic_info"; then
+        log_error "Unexpected topic info for kminion-config-excluded"
+        return 1
+    fi
+
     # Check that cluster info has broker_count label
     # Drain the filtered input: grep -q can cause SIGPIPE under pipefail.
     if ! grep "kminion_kafka_cluster_info" <<< "$metrics" | grep "broker_count" > /dev/null; then

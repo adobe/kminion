@@ -9,6 +9,7 @@
     ":updateNotScheduled",
     ":automergeDisabled",
     "helpers:disableTypesNodeMajor",
+    "customManagers:githubActionsVersions",
     "docker:enableMajor"
   ],
   "labels": ["dependencies"],

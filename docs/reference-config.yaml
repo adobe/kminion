@@ -149,13 +149,15 @@ minion:
     # Granularity can be per topic or per partition. If you want to reduce the number of exported metric series and
     # you aren't interested in per partition metrics you could choose "topic".
     granularity: partition
-    # AllowedTopics are regex strings of topic names whose topic metrics that shall be exported.
-    # You can specify allowed topics by providing literals like "my-topic-name" or by providing regex expressions
-    # like "/internal-.*/".
+    # Export metrics for topics that match this list. Use exact names such as "billing.events" or regular
+    # expressions enclosed in slashes, such as "/internal-.*/". A bare ".*" matches all topics.
+    # If you previously used a bare regular expression such as "orders-.*", write it as "/orders-.*/".
     allowedTopics: [ ".*" ]
-    # IgnoredTopics are regex strings of topic names that shall be ignored/skipped when exporting metrics. Ignored topics
-    # take precedence over allowed topics.
+    # Exclude topics that match this list. It uses the same syntax and takes precedence over allowedTopics.
     ignoredTopics: [ ]
+    # The topic-info collector sends DescribeConfigs requests only for allowed topics that are not ignored.
+    # Grant DescribeConfigs permission for those topics. Metadata discovery still includes all topics visible
+    # to KMinion when topic metrics are enabled. The permissions for other collectors stay the same.
     # infoMetric is a configuration object for the kminion_kafka_topic_info metric
     infoMetric:
       # ConfigKeys are set of strings of Topic configs that you want to have exported as part of the metric

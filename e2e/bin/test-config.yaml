@@ -15,7 +15,7 @@ minion:
     enabled: true
     granularity: partition
     allowedTopics: [".*"]
-    ignoredTopics: []
+    ignoredTopics: ["kminion-config-excluded"]
     infoMetric:
       configKeys: ["cleanup.policy"]
 
