@@ -56,8 +56,9 @@ validate_e2e_metrics() {
     )
 
     local missing_metrics=()
+    # Here-strings avoid a producer receiving SIGPIPE when grep -q exits early.
     for metric in "${required_metrics[@]}"; do
-        if ! echo "$metrics" | grep -q "^${metric}"; then
+        if ! grep -q "^${metric}" <<< "$metrics"; then
             missing_metrics+=("$metric")
         fi
     done
@@ -154,7 +155,7 @@ validate_builtin_metrics() {
 
     # Check all metric categories
     for metric in "${core_metrics[@]}" "${kafka_metrics[@]}" "${topic_metrics[@]}" "${consumer_group_metrics[@]}" "${logdir_metrics[@]}"; do
-        if ! echo "$metrics" | grep -q "^${metric}"; then
+        if ! grep -q "^${metric}" <<< "$metrics"; then
             missing_metrics+=("$metric")
         fi
     done
@@ -177,7 +178,8 @@ validate_builtin_metrics() {
     fi
 
     # Check that cluster info has broker_count label
-    if ! echo "$metrics" | grep "kminion_kafka_cluster_info" | grep -q "broker_count"; then
+    # Drain the filtered input: grep -q can cause SIGPIPE under pipefail.
+    if ! grep "kminion_kafka_cluster_info" <<< "$metrics" | grep "broker_count" > /dev/null; then
         log_error "kminion_kafka_cluster_info missing broker_count label"
         return 1
     fi
@@ -216,7 +218,7 @@ validate_batched_group_metrics() {
     local missing_groups=()
     for i in $(seq 1 "$SEED_GROUP_COUNT"); do
         local group="${SEED_GROUP_PREFIX}-${i}"
-        if ! echo "$offset_sum_series" | grep -q "group_id=\"${group}\""; then
+        if ! grep -q "group_id=\"${group}\"" <<< "$offset_sum_series"; then
             missing_groups+=("$group")
         fi
     done
