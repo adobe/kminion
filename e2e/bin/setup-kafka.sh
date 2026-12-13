@@ -51,6 +51,8 @@ start_kafka() {
         -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER \
         -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT \
         -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:9093 \
+        -e KAFKA_AUTHORIZER_CLASS_NAME=org.apache.kafka.metadata.authorizer.StandardAuthorizer \
+        -e KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND=true \
         -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
         -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 \
         -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 \
@@ -108,6 +110,34 @@ verify_kafka() {
     return 0
 }
 
+seed_topic_config_test() {
+    local bootstrap="localhost:${KAFKA_PORT}"
+    local excluded="kminion-config-excluded"
+
+    docker exec "$CONTAINER_NAME" /opt/kafka/bin/kafka-topics.sh --bootstrap-server "$bootstrap" \
+        --create --topic kminion-config-allowed --partitions 1 --replication-factor 1 --config cleanup.policy=compact
+    docker exec "$CONTAINER_NAME" /opt/kafka/bin/kafka-topics.sh --bootstrap-server "$bootstrap" \
+        --create --topic "$excluded" --partitions 1 --replication-factor 1
+
+    # A topic with an ACL no longer uses the allow-by-default fallback.
+    # Describe keeps the topic visible in metadata without granting DescribeConfigs.
+    docker exec "$CONTAINER_NAME" /opt/kafka/bin/kafka-acls.sh --bootstrap-server "$bootstrap" \
+        --add --allow-principal User:ANONYMOUS --operation Describe --topic "$excluded"
+
+    local topics configs
+    topics=$(docker exec "$CONTAINER_NAME" /opt/kafka/bin/kafka-topics.sh --bootstrap-server "$bootstrap" --list)
+    if ! grep -Fxq "$excluded" <<< "$topics"; then
+        log_error "Expected $excluded to remain visible in topic metadata"
+        return 1
+    fi
+    if configs=$(docker exec "$CONTAINER_NAME" /opt/kafka/bin/kafka-configs.sh --bootstrap-server "$bootstrap" \
+        --describe --entity-type topics --entity-name "$excluded" 2>&1) ||
+        ! grep -q 'TopicAuthorizationException' <<< "$configs"; then
+        log_error "Expected DescribeConfigs to be denied for $excluded: $configs"
+        return 1
+    fi
+}
+
 # Stop and remove Kafka container
 stop_kafka() {
     log_info "Stopping Kafka container..."
@@ -157,6 +187,7 @@ main() {
             start_kafka
             wait_for_kafka
             verify_kafka
+            seed_topic_config_test
             ;;
         stop)
             stop_kafka
@@ -168,6 +199,7 @@ main() {
             start_kafka
             wait_for_kafka
             verify_kafka
+            seed_topic_config_test
             ;;
         status)
             if docker ps --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
