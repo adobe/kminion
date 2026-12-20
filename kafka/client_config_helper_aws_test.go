@@ -116,9 +116,10 @@ func TestNewKgoConfig_AWSMSKIAMDefaultCredentialChain(t *testing.T) {
 }
 
 type stsStub struct {
-	mu       sync.Mutex
-	requests []url.Values
-	expires  time.Time
+	mu             sync.Mutex
+	requests       []url.Values
+	expires        time.Time
+	refreshExpires time.Time
 }
 
 func (s *stsStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -131,6 +132,11 @@ func (s *stsStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.requests = append(s.requests, r.PostForm)
 	call := len(s.requests)
 	s.mu.Unlock()
+
+	expires := s.expires
+	if call > 1 && !s.refreshExpires.IsZero() {
+		expires = s.refreshExpires
+	}
 
 	w.Header().Set("Content-Type", "text/xml")
 	_, _ = fmt.Fprintf(w, `<AssumeRoleResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
@@ -147,7 +153,7 @@ func (s *stsStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
     </AssumedRoleUser>
   </AssumeRoleResult>
   <ResponseMetadata><RequestId>%d</RequestId></ResponseMetadata>
-</AssumeRoleResponse>`, call, call, s.expires.UTC().Format(time.RFC3339), call)
+</AssumeRoleResponse>`, call, call, expires.UTC().Format(time.RFC3339), call)
 }
 
 func (s *stsStub) calls() []url.Values {
@@ -194,15 +200,23 @@ func TestNewKgoConfig_AWSMSKIAMAssumeRole(t *testing.T) {
 }
 
 func TestNewKgoConfig_AWSMSKIAMAssumeRoleRefreshesExpiredCredentials(t *testing.T) {
-	stub := &stsStub{expires: time.Now().Add(-time.Minute)}
+	// The SDK rejects already-expired replacement credentials, so the refresh must return valid ones.
+	stub := &stsStub{
+		expires:        time.Now().Add(-time.Minute),
+		refreshExpires: time.Now().Add(time.Hour),
+	}
 	mechanism := awsMSKIAMMechanism(t, assumeRoleConfig(t, stub))
 
 	first := authenticate(t, mechanism)
 	second := authenticate(t, mechanism)
+	third := authenticate(t, mechanism)
 
-	require.Len(t, stub.calls(), 2)
+	require.Len(t, stub.calls(), 2, "refreshed credentials are cached until they expire")
 	require.Equal(t, "assumed-token-1", first["x-amz-security-token"])
 	require.Equal(t, "assumed-token-2", second["x-amz-security-token"])
+	require.Equal(t, "assumed-token-2", third["x-amz-security-token"])
+	require.Regexp(t, `^ASIAASSUMED2/`, second["x-amz-credential"])
+	require.Regexp(t, `^ASIAASSUMED2/`, third["x-amz-credential"])
 }
 
 func TestNewKgoConfig_AWSMSKIAMRoleARNRequiresRegion(t *testing.T) {
